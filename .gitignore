@@ -1,0 +1,10 @@
+__pycache__/
+.venv/
+local/
+*.local.yaml
+*.pth
+*.pt
+*.ckpt
+.env
+.env.*
+[Mm][Ee][Tt][Hh][Oo][Dd].[Mm][Dd]

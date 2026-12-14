@@ -1,0 +1,28 @@
+seed: 0
+data:
+  root: ../local/data
+  image_size: 512
+  num_layers: 7
+  num_workers: 0
+model:
+  base_channels: 24
+  render_tau: 2.0
+training:
+  epochs: 100
+  selection_start_epoch: 20
+  learning_rate: 0.0005
+  minimum_lr_ratio: 0.02
+  weight_decay: 0.0001
+  gradient_clip_norm: 5.0
+  ema_decay: 0.99
+daoseg:
+  warmup_epochs: 20
+  ramp_epochs: 20
+  reliability_threshold: 0.65
+  interval_confidence: 0.95
+  cir_window: 6
+  cir_margin: 0.05
+  geometry_weight: 0.1
+  ordinal_weight: 0.1
+output:
+  dir: ../local/output
