@@ -13,6 +13,68 @@ from daoseg.model import build_model
 from daoseg.datasets import labeled_dataset
 
 
+class PaperMetrics:
+
+    def __init__(self, layers):
+        self.k = layers
+        self.pairs = self.correct = self.other = 0
+        self.bands = {r: np.zeros((3, layers), dtype=np.int64)
+                      for r in (5, 10, 20)} if layers == 9 else {}
+
+    def update(self, prediction, target, valid):
+        if prediction.shape != target.shape or valid.shape != target.shape or target.ndim != 3:
+            raise ValueError("Expected matching [B,H,W] arrays")
+        valid = valid.astype(bool) & (target >= 0) & (target <= self.k + 1)
+        for pred, gt, ok in zip(prediction, target, valid):
+            j, x = np.nonzero(ok[:-1] & ok[1:] & (gt[:-1] >= 1)
+                              & (gt[:-1] < self.k) & (gt[1:] == gt[:-1] + 1))
+            c = gt[j, x]
+            for d in range(3):
+                inside = (j >= d) & (j + 1 + d < gt.shape[0])
+                j, x, c = j[inside], x[inside], c[inside]
+                a, b = j - d, j + 1 + d
+                keep = ok[a, x] & ok[b, x] & (gt[a, x] == c) & (gt[b, x] == c + 1)
+                j, x, c = j[keep], x[keep], c[keep]
+                top, bottom = pred[j - d, x], pred[j + 1 + d, x]
+                self.pairs += int(c.size)
+                self.correct += int(((top == c) & (bottom == c + 1)).sum())
+                for endpoint in (top, bottom):
+                    self.other += int(((endpoint >= 1) & (endpoint <= self.k)
+                                       & (endpoint != c) & (endpoint != c + 1)).sum())
+
+            if not self.bands:
+                continue
+            disc = np.flatnonzero(((gt == self.k + 1) & ok).any(axis=0))
+            if not disc.size:
+                continue
+            present = sum(((gt == i) & ok).any(axis=0).astype(np.int16)
+                          for i in range(1, self.k + 1))
+            columns = np.arange(gt.shape[1])
+            distance = np.maximum(disc[0] - columns, columns - disc[-1])
+            for width, counts in self.bands.items():
+                cols = (distance >= 1) & (distance <= width) & (present > 0) & (present < self.k)
+                mask = ok & cols[None, :]
+                g, p = gt[mask], pred[mask]
+                for arr, values in zip(counts, (g, p, g[g == p])):
+                    arr += np.bincount(values.astype(np.int64), minlength=self.k + 2)[1:self.k + 1]
+
+    def compute(self):
+        n = self.pairs
+        result = {'interface_pairs': {
+            'pairs': n, 'other_layer_endpoints': self.other, 'correct_pairs': self.correct,
+            'other_layer_error_pct': 100.0 * self.other / (2 * n) if n else None,
+            'two_sided_accuracy_pct': 100.0 * self.correct / n if n else None,
+        }}
+        if self.bands:
+            result['partial_layer_mdice_pct'] = {}
+            for width, (gt, pred, tp) in self.bands.items():
+                seen = gt > 0
+                result['partial_layer_mdice_pct'][str(width)] = (
+                    float((200.0 * tp[seen] / (gt[seen] + pred[seen])).mean())
+                    if seen.any() else None)
+        return result
+
+
 def binary(counts, prediction, target, valid):
     counts += np.array([int((prediction & target & valid).sum()),int((prediction & ~target & valid).sum()),
                         int((~prediction & target & valid).sum())])
@@ -33,6 +95,7 @@ def evaluate(config, split, model, device):
     thickness_counts = torch.zeros((3, layer_count), dtype=torch.long)
     adjacent = np.zeros((layer_count-1,3),np.int64)
     reverse, vertical_pairs = {}, {}
+    paper = PaperMetrics(layer_count)
     offset = 0
     for batch in loader:
         with autocast(device.type, enabled=device.type == 'cuda'):
@@ -41,6 +104,7 @@ def evaluate(config, split, model, device):
         valid = batch['valid_mask']
         predictions_by_branch = {k:outputs[k+'_probability'].argmax(1).cpu() for k in meters}
         prediction = predictions_by_branch['fused']
+        paper.update(prediction.numpy(), truth.numpy(), valid.numpy())
         for key, p in predictions_by_branch.items():
             meters[key].update(p,truth)
             tissue = valid & (p>=1) & (p<=layer_count)
@@ -82,6 +146,7 @@ def evaluate(config, split, model, device):
     layer_columns, collapsed, reversed_before_projection = thickness_counts.tolist()
     total_columns = sum(layer_columns)
     return {'images':offset, **branches['fused'], 'branches':branches, 'diagnostics':{
+        **paper.compute(),
         'B':{'nodes':len(e),'mae_px':float(e.mean()) if len(e) else None,
              'p95_px':float(np.quantile(e,.95)) if len(e) else None},
         'V':binary_result(exists_count), 'U':binary_result(u_count),

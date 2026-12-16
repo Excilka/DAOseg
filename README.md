@@ -10,7 +10,14 @@ python train.py --config configs/default.yaml
 python evaluate.py --config configs/default.yaml --split test
 ```
 
-Training and evaluation default to CUDA. Use `--device cpu` for a small local check. Set your data root and number of ordered layers in the configuration. Paths in the configuration are resolved relative to the YAML file. Organize inputs under the data root as follows.
+Use `configs/default.yaml` for seven-layer Duke DME masks. For nine-layer ONH masks, use `configs/onh.yaml`:
+
+```sh
+python train.py --config configs/onh.yaml
+python evaluate.py --config configs/onh.yaml --split test
+```
+
+Training and evaluation default to CUDA. Use `--device cpu` for a small local check. Set `data.root` to your local dataset directory. Paths in the configuration are resolved relative to the YAML file. Organize inputs under the data root as follows.
 
 ```text
 labeled/images/
