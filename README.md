@@ -1,6 +1,6 @@
-# DAOseg
+# DAOSeg
 
-DAOseg is a semi-supervised method for ordered OCT layer segmentation. It combines semantic and anatomical predictions, ordinal interval supervision, and anatomy-anchored ranking. The default settings train for 100 epochs and select the EMA teacher checkpoint with the highest foreground Dice on fused validation predictions from epochs 20–100, inclusive. The unlabeled loss starts increasing at epoch 21 and reaches full weight at epoch 40. The checkpoint selection start can be configured independently of this ramp using `training.selection_start_epoch`.
+DAOSeg is a semi-supervised method for ordered OCT layer segmentation. It combines semantic and anatomical predictions, Ordered Interval Supervision, and anatomy-anchored ranking. The default settings train for 100 epochs and select the EMA teacher checkpoint with the highest foreground Dice on fused validation predictions from epochs 20–100, inclusive. The unlabeled loss starts increasing at epoch 21 and reaches full weight at epoch 40. The checkpoint selection start can be configured independently of this ramp using `training.selection_start_epoch`.
 
 Use Python 3.10 or later and install the packages in `requirements.txt`. Run these commands from the repository root after configuring your local data.
 
@@ -41,9 +41,9 @@ Checkpoint files and evaluation metrics are saved in the configured output direc
 | --- | --- |
 | `train.py` | Training, EMA updates, and checkpoint selection |
 | `evaluate.py` | Checkpoint loading and segmentation evaluation |
-| `daoseg/model.py` | DAOseg network and SADM head |
+| `daoseg/model.py` | DAOSeg network and SADM head |
 | `daoseg/objective.py` | Labeled and unlabeled training objectives |
-| `daoseg/ois.py`, `daoseg/cir.py` | Ordinal interval supervision and intra-column ranking |
+| `daoseg/ois.py`, `daoseg/cir.py` | Ordered Interval Supervision and intra-column ranking |
 | `daoseg/datasets.py` | Input data, masks, and aligned views |
 
 ## License
